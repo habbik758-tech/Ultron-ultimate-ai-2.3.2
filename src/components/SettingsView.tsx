@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
+  AudioLines,
+  Brain,
   Check,
+  Database,
+  Globe,
+  HardDrive,
+  MapPin,
   Mic,
+  Palette,
   Plus,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Sliders,
   Sparkles,
   Square,
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  UserRound,
   Volume2,
+  Waves,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   ACCENTS,
@@ -37,12 +50,14 @@ import {
   type TtsServerStatus,
   type VoiceFallbackStatus,
 } from '../lib/voiceFallback';
-import { PWAInstallButton } from './PWAInstallButton';
 import {
   DEFAULT_WAKE_WORD,
   WAKE_WORD_PRESETS,
   normalizeWakeWord,
 } from '../utils/ultronLogic';
+import { UltronCoreStage } from './UltronCoreStage';
+import { PWAInstallButton } from './PWAInstallButton';
+import { getAccentInk } from './M3UI';
 
 interface SettingsViewProps {
   settings: UltronSettings;
@@ -66,11 +81,36 @@ interface SettingsViewProps {
   onClearAllData: () => void;
 }
 
+type SettingsSection = 'core' | 'voice' | 'mic' | 'persona' | 'system';
+
+const SECTION_TABS: Array<{ id: SettingsSection; label: string; icon: typeof Palette }> = [
+  { id: 'core', label: 'Core', icon: Palette },
+  { id: 'voice', label: 'Voice', icon: AudioLines },
+  { id: 'mic', label: 'Mic & ID', icon: Mic },
+  { id: 'persona', label: 'Persona', icon: Brain },
+  { id: 'system', label: 'System', icon: HardDrive },
+];
+
 const VOICE_PHRASES = [
   'Hey Ultron, show me today’s plan.',
   'Open Vision mode and explain what you see.',
   'Switch to Sentinel mode and start a five minute timer.',
 ];
+
+const RESPONSE_MODES: Array<{ id: AssistantMode; label: string; desc: string }> = [
+  { id: 'fast', label: 'Fast', desc: 'Snappy answers' },
+  { id: 'balanced', label: 'Balanced', desc: 'Best mix' },
+  { id: 'concise', label: 'Concise', desc: 'Voice first' },
+];
+
+const THINKING_DEPTHS: Array<{ id: ThinkingLevel; label: string; desc: string }> = [
+  { id: 'minimal', label: 'Minimal', desc: 'Instant' },
+  { id: 'low', label: 'Low', desc: 'Light' },
+  { id: 'medium', label: 'Medium', desc: 'Thoughtful' },
+  { id: 'high', label: 'High', desc: 'Deepest' },
+];
+
+const EQ_BARS = 18;
 
 export function SettingsView({
   settings,
@@ -93,8 +133,10 @@ export function SettingsView({
   onSaveVoiceId,
   onClearAllData,
 }: SettingsViewProps) {
-  const accentColor = ACCENTS[settings.accent]?.c ?? '#ff2a1f';
+  const accentColor = ACCENTS[settings.accent]?.c ?? '#FFB938';
+  const accentInk = getAccentInk(accentColor);
 
+  const [activeSection, setActiveSection] = useState<SettingsSection>('core');
   const [testingMic, setTestingMic] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [micNote, setMicNote] = useState<string | null>(null);
@@ -228,7 +270,8 @@ export function SettingsView({
 
         if (performance.now() - started >= 2400) {
           stopAudio();
-          const avg = samples.length > 0 ? samples.reduce((a, b) => a + b, 0) / samples.length : 0.08;
+          const avg =
+            samples.length > 0 ? samples.reduce((a, b) => a + b, 0) / samples.length : 0.08;
           const nextEnergies = [...enrollEnergy, avg];
           setEnrollEnergy(nextEnergies);
 
@@ -262,450 +305,649 @@ export function SettingsView({
 
   useEffect(() => () => stopAudio(), []);
 
+  const voiceTestLine =
+    settings.language === 'Hinglish'
+      ? 'Main Ultron hoon. Bataiye sir, aaj kya madad karoon?'
+      : settings.language === 'Hindi'
+      ? 'मैं अल्ट्रॉन हूँ। बताइए सर, आज क्या मदद करूँ?'
+      : 'I am Ultron. How can I help, sir?';
+
+  const heroOrbState = isSpeaking
+    ? 'speak'
+    : testingMic || enrollRecording
+    ? 'listen'
+    : 'idle';
+
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-4 sm:px-6 lg:py-8">
-      <div className="pb-4 border-b border-white/[0.08]">
-        <h1 className="text-xl font-display font-semibold text-white">Settings</h1>
-        <p className="mt-0.5 text-xs text-zinc-400">
-          Appearance, core engine, voice calibration, Voice ID, and local privacy
-        </p>
-      </div>
+    <div className="m3-screen mx-auto w-full max-w-4xl px-4 py-4 sm:px-6 lg:py-7 space-y-4">
+      {/* 1. Live Interactive Control Studio Hero */}
+      <section
+        className="relative overflow-hidden rounded-[28px] border bg-[#111116] p-4 sm:p-5 transition-colors duration-300"
+        style={{
+          borderColor: `${accentColor}30`,
+          boxShadow: `0 18px 48px rgba(0,0,0,0.45)`,
+        }}
+      >
+        {/* Dynamic accent ambient glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full opacity-[0.18] blur-3xl transition-colors duration-500"
+          style={{ backgroundColor: accentColor }}
+        />
 
-      <div className="mt-6 space-y-5">
-        {/* Appearance & Core Engine (Exact OpenUltron 7 accents + Look + Orb style) */}
-        <section className="rounded-3xl border border-white/[0.08] bg-[#191920] p-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-display font-semibold text-white">Appearance & core</h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Choose any of the 7 OpenUltron accents and swap between the Neural Orb and Sentinel bust.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onToggleDemo}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-100 hover:bg-white/[0.09] cursor-pointer"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>{demoActive ? 'Stop 10-state tour' : 'Preview 10 states'}</span>
-            </button>
+        <div className="relative flex items-center gap-4">
+          {/* Live mini Neural Core Preview */}
+          <div
+            className="relative flex h-[86px] w-[86px] shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/[0.08] bg-[#09090B] transition-transform active:scale-[0.96]"
+            style={{ boxShadow: `0 0 28px ${accentColor}22` }}
+          >
+            <UltronCoreStage
+              look={settings.look}
+              orbStyle={settings.orbStyle}
+              state={heroOrbState}
+              audioLevel={
+                isSpeaking ? 0.62 : testingMic || enrollRecording ? Math.max(0.2, micLevel / 100) : 0.14
+              }
+              accentColor={accentColor}
+              demoActive={false}
+              size={82}
+              onPress={onToggleDemo}
+            />
           </div>
 
-          <div>
-            <p className="text-xs text-zinc-400">Accent theme</p>
-            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(Object.keys(ACCENTS) as AccentKey[]).map((key) => {
-                const { label, c } = ACCENTS[key];
-                const active = settings.accent === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onUpdateSettings({ accent: key })}
-                    className={`flex min-h-[44px] items-center gap-2.5 rounded-xl border px-3 text-xs font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'border-white/40 bg-white/[0.1] text-white'
-                        : 'border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <span
-                      className="h-3.5 w-3.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: c }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-xs text-zinc-400">Assistant look</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {([
-                  { id: 'orb', label: 'Neural orb' },
-                  { id: 'humanoid', label: 'Humanoid (Sentinel)' },
-                ] as Array<{ id: Look; label: string }>).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={settings.look === item.id}
-                    onClick={() => onUpdateSettings({ look: item.id })}
-                    className={`min-h-[44px] rounded-xl px-3 text-xs font-medium transition-colors cursor-pointer ${
-                      settings.look === item.id
-                        ? 'text-white'
-                        : 'border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.08]'
-                    }`}
-                    style={settings.look === item.id ? { backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' } : undefined}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-xs text-zinc-400">Orb engine</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {([
-                  { id: 'neural', label: 'Neural (WebGL2)' },
-                  { id: 'classic', label: 'Classic (Filament)' },
-                ] as Array<{ id: OrbStyle; label: string }>).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={settings.orbStyle === item.id}
-                    onClick={() => onUpdateSettings({ orbStyle: item.id })}
-                    className={`min-h-[44px] rounded-xl px-3 text-xs font-medium transition-colors cursor-pointer ${
-                      settings.orbStyle === item.id
-                        ? 'text-white'
-                        : 'border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.08]'
-                    }`}
-                    style={settings.orbStyle === item.id ? { backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' } : undefined}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Profile & Language */}
-        <section className="rounded-3xl border border-white/[0.08] bg-[#191920] p-5 space-y-4">
-          <h2 className="text-sm font-display font-semibold text-white">Profile & language</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label htmlFor="settings-name" className="block text-xs text-zinc-400">
-                Display name
-              </label>
-              <input
-                id="settings-name"
-                type="text"
-                value={settings.userName}
-                onChange={(e) => onUpdateSettings({ userName: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#141419] px-3.5 text-sm text-white focus:border-white/35 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="settings-callme" className="block text-xs text-zinc-400">
-                Address me as
-              </label>
-              <input
-                id="settings-callme"
-                type="text"
-                value={settings.callMe}
-                onChange={(e) => onUpdateSettings({ callMe: e.target.value })}
-                placeholder="sir / boss / name"
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#141419] px-3.5 text-sm text-white focus:border-white/35 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="settings-city" className="block text-xs text-zinc-400">
-                Default city
-              </label>
-              <input
-                id="settings-city"
-                type="text"
-                value={settings.city}
-                onChange={(e) => onUpdateSettings({ city: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#141419] px-3.5 text-sm text-white focus:border-white/35 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <p className="text-xs text-zinc-400">Reply & voice language</p>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {(['Hinglish', 'English', 'Hindi'] as Language[]).map((lang) => (
-                <button
-                  key={lang}
-                  type="button"
-                  onClick={() => onUpdateSettings({ language: lang })}
-                  className={`min-h-[44px] rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                    settings.language === lang
-                      ? 'text-white'
-                      : 'border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.08]'
-                  }`}
-                  style={settings.language === lang ? { backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' } : undefined}
-                >
-                  {lang}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Assistant Behavior & OpenUltron Voice Engine */}
-        <section className="rounded-3xl border border-white/[0.08] bg-[#191920] p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-display font-semibold text-white">Ultron voice & ears</h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Metallic comb + 21ms layered doubling + 260 Hz weight + 46 Hz buzz (ported from <span className="font-mono text-zinc-300">ultron_voice.py</span>)
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (isSpeaking) onStopVoice();
-                else
-                  onPreviewVoice(
-                    settings.language === 'Hinglish'
-                      ? 'Main Ultron hoon. Bataiye sir, aaj kya madad karoon?'
-                      : settings.language === 'Hindi'
-                      ? 'मैं अल्ट्रॉन हूँ। बताइए सर, आज क्या मदद करूँ?'
-                      : 'I am Ultron. How can I help, sir?'
-                  );
-              }}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white cursor-pointer"
-              style={{ backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' }}
-            >
-              {isSpeaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-4 w-4" />}
-              <span>
-                {isSynthLoading ? 'Synthesizing…' : isSpeaking ? 'Stop voice' : 'Test Ultron voice'}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
+                Control Studio
+              </h1>
+              <span
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                style={{ backgroundColor: `${accentColor}1F`, color: accentColor }}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: accentColor }}
+                />
+                {ACCENTS[settings.accent].label}
               </span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <p className="block text-xs text-zinc-400">Active voice</p>
-              <div className="mt-1.5 flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/12 bg-[#141419] px-3 text-sm text-white">
-                <span>Charon — Deep Ultron</span>
-                <span className="text-[11px] text-zinc-400">Only voice</span>
-              </div>
             </div>
 
-            <div>
-              <div className="flex justify-between text-xs">
-                <label htmlFor="settings-fx" className="text-zinc-400">Metallic FX</label>
-                <span className="font-mono text-zinc-200">
-                  {settings.ultronFx === 0 ? 'Clean (Natural)' : settings.ultronFx.toFixed(1)}
+            <p className="mt-1 text-xs text-[#A1A1AA] truncate">
+              {settings.userName || 'Friend'} · {settings.language} · Wake “{settings.wakeWord}”
+            </p>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onToggleDemo}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-[11px] font-bold transition-transform active:scale-[0.97] cursor-pointer"
+                style={{ backgroundColor: accentColor, color: accentInk }}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{demoActive ? 'Stop lab' : 'Orb Lab'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => (isSpeaking ? onStopVoice() : onPreviewVoice(voiceTestLine))}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#191920] px-3 text-[11px] font-semibold text-white hover:bg-[#22222B] active:scale-[0.97] transition-all cursor-pointer"
+              >
+                {isSpeaking ? (
+                  <>
+                    <Square className="h-3 w-3 text-rose-300" />
+                    <span>Stop</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5" style={{ color: accentColor }} />
+                    <span>{isSynthLoading ? 'Loading…' : 'Test voice'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Live 3-stat mini telemetry strip */}
+        <div className="relative mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
+          <div className="rounded-xl bg-[#09090B]/70 px-3 py-2">
+            <p className="font-mono text-[9px] uppercase tracking-wider text-[#71717A]">Engine</p>
+            <p className="mt-0.5 text-xs font-semibold text-white capitalize truncate">
+              {settings.look === 'humanoid' ? 'Sentinel' : settings.orbStyle}
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#09090B]/70 px-3 py-2">
+            <p className="font-mono text-[9px] uppercase tracking-wider text-[#71717A]">Voice FX</p>
+            <p className="mt-0.5 font-mono text-xs font-semibold text-white tabular-nums">
+              {settings.ultronFx === 0 ? 'Clean' : settings.ultronFx.toFixed(1)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#09090B]/70 px-3 py-2">
+            <p className="font-mono text-[9px] uppercase tracking-wider text-[#71717A]">Voice ID</p>
+            <p
+              className="mt-0.5 text-xs font-semibold truncate"
+              style={{ color: voiceId?.enrolled ? '#6EE7B7' : '#A1A1AA' }}
+            >
+              {voiceId?.enrolled ? 'Calibrated' : 'Not set'}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Tactile Category Navigation Rail */}
+      <nav
+        aria-label="Settings sections"
+        className="flex gap-1.5 overflow-x-auto pb-1 ultron-scroll sm:grid sm:grid-cols-5"
+      >
+        {SECTION_TABS.map(({ id, label, icon: Icon }) => {
+          const active = activeSection === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setActiveSection(id)}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-2xl border px-3.5 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer whitespace-nowrap sm:px-2"
+              style={
+                active
+                  ? {
+                      backgroundColor: `${accentColor}1E`,
+                      borderColor: `${accentColor}77`,
+                      color: '#FFFFFF',
+                    }
+                  : {
+                      backgroundColor: '#111116',
+                      borderColor: 'rgba(255,255,255,0.06)',
+                      color: '#A1A1AA',
+                    }
+              }
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" style={active ? { color: accentColor } : undefined} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* 3. Active Section Stage */}
+      <div key={activeSection} className="ou-rise space-y-4 pb-4">
+        {/* ================= CORE TAB ================= */}
+        {activeSection === 'core' && (
+          <>
+            {/* 7 Tactile Accent Swatches */}
+            <section className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-sm font-bold text-white">Signature Accent</h2>
+                  <p className="mt-0.5 text-xs text-[#A1A1AA]">
+                    Tints the core glow, active controls &amp; highlights
+                  </p>
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#71717A]">
+                  7 themes
                 </span>
               </div>
-              <input
-                id="settings-fx"
-                type="range"
-                min={0}
-                max={2}
-                step={0.1}
-                value={settings.ultronFx}
-                onChange={(e) => onUpdateSettings({ ultronFx: Number(e.target.value) })}
-                className="mt-3 w-full accent-white"
-              />
-            </div>
-          </div>
 
-          {voiceStatus && (
-            <div className="rounded-2xl border border-white/[0.08] bg-[#141419] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">
-                    Ultron voice status
-                  </p>
-                  <p className="mt-0.5 text-sm font-medium text-zinc-100">
-                    {describeVoiceProvider(voiceStatus.activeProvider)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {onRetryNeuralVoice && (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {(Object.keys(ACCENTS) as AccentKey[]).map((key) => {
+                  const { label, c } = ACCENTS[key];
+                  const active = settings.accent === key;
+                  return (
                     <button
+                      key={key}
                       type="button"
-                      onClick={() => {
-                        onRetryNeuralVoice();
-                        onPreviewVoice(
-                          settings.language === 'Hinglish'
-                            ? 'Main Ultron hoon. Bataiye sir, aaj kya madad karoon?'
-                            : settings.language === 'Hindi'
-                            ? 'मैं अल्ट्रॉन हूँ। बताइए सर, आज क्या मदद करूँ?'
-                            : 'I am Ultron. How can I help, sir?'
-                        );
+                      aria-pressed={active}
+                      onClick={() => onUpdateSettings({ accent: key })}
+                      className="group relative flex min-h-[58px] items-center gap-3 overflow-hidden rounded-2xl border px-3 text-left transition-all active:scale-[0.97] cursor-pointer"
+                      style={{
+                        backgroundColor: active ? `${c}18` : '#09090B',
+                        borderColor: active ? `${c}99` : 'rgba(255,255,255,0.07)',
+                        boxShadow: active ? `0 0 24px ${c}22` : undefined,
                       }}
-                      className="min-h-[36px] rounded-xl border border-white/12 bg-white/[0.06] px-3 text-xs font-medium text-white hover:bg-white/[0.12] transition-colors cursor-pointer"
                     >
-                      Retry Ultron voice
+                      <span
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full shadow-inner transition-transform group-hover:scale-105"
+                        style={{ backgroundColor: c, color: getAccentInk(c) }}
+                      >
+                        {active && <Check className="h-3.5 w-3.5 stroke-[2.8]" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold text-white truncate">
+                          {label}
+                        </span>
+                        <span className="block font-mono text-[9px] text-[#71717A] uppercase">
+                          {c}
+                        </span>
+                      </span>
                     </button>
-                  )}
-                  {onRefreshTtsStatus && (
-                    <button
-                      type="button"
-                      onClick={onRefreshTtsStatus}
-                      className="min-h-[36px] rounded-xl border border-white/10 bg-transparent px-3 text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                    >
-                      Refresh
-                    </button>
-                  )}
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Visual Look & Engine Cards */}
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4" style={{ color: accentColor }} />
+                  <h2 className="font-display text-sm font-bold text-white">Assistant Look</h2>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { id: 'orb', label: 'Neural Orb', desc: 'Living sphere' },
+                    { id: 'humanoid', label: 'Sentinel', desc: 'Hologram bust' },
+                  ] as Array<{ id: Look; label: string; desc: string }>).map((item) => {
+                    const active = settings.look === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onUpdateSettings({ look: item.id })}
+                        className="flex min-h-[68px] flex-col items-start justify-center rounded-2xl border p-3 text-left transition-all active:scale-[0.97] cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: accentColor,
+                                borderColor: accentColor,
+                                color: accentInk,
+                              }
+                            : {
+                                backgroundColor: '#09090B',
+                                borderColor: 'rgba(255,255,255,0.08)',
+                                color: '#FFFFFF',
+                              }
+                        }
+                      >
+                        <span className="text-xs font-bold">{item.label}</span>
+                        <span
+                          className="mt-0.5 text-[10px]"
+                          style={{ color: active ? accentInk : '#A1A1AA', opacity: active ? 0.8 : 1 }}
+                        >
+                          {item.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 text-xs text-zinc-400 sm:grid-cols-2">
-                <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-                  <span className="text-zinc-500">Primary:</span>{' '}
-                  <span className="text-zinc-200">flash-lite-tts</span>{' '}
-                  <span className="text-zinc-400">
-                    — {serverTtsStatus
-                      ? serverTtsStatus.primary.available
-                        ? 'Ready'
-                        : `Cooldown (${serverTtsStatus.primary.cooldownSec}s)`
-                      : 'Checking…'}
-                  </span>
+              <div className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-sky-300" />
+                  <h2 className="font-display text-sm font-bold text-white">Render Engine</h2>
                 </div>
-                <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-                  <span className="text-zinc-500">Secondary:</span>{' '}
-                  <span className="text-zinc-200">flash-tts</span>{' '}
-                  <span className="text-zinc-400">
-                    — {serverTtsStatus
-                      ? serverTtsStatus.fallback.available
-                        ? 'Ready'
-                        : `Cooldown (${serverTtsStatus.fallback.cooldownSec}s)`
-                      : 'Checking…'}
-                  </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { id: 'neural', label: 'Neural 3D', desc: 'WebGL2 swarm' },
+                    { id: 'classic', label: 'Classic', desc: 'Filament mesh' },
+                  ] as Array<{ id: OrbStyle; label: string; desc: string }>).map((item) => {
+                    const active = settings.orbStyle === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onUpdateSettings({ orbStyle: item.id })}
+                        className="flex min-h-[68px] flex-col items-start justify-center rounded-2xl border p-3 text-left transition-all active:scale-[0.97] cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: accentColor,
+                                borderColor: accentColor,
+                                color: accentInk,
+                              }
+                            : {
+                                backgroundColor: '#09090B',
+                                borderColor: 'rgba(255,255,255,0.08)',
+                                color: '#FFFFFF',
+                              }
+                        }
+                      >
+                        <span className="text-xs font-bold">{item.label}</span>
+                        <span
+                          className="mt-0.5 text-[10px]"
+                          style={{ color: active ? accentInk : '#A1A1AA', opacity: active ? 0.8 : 1 }}
+                        >
+                          {item.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+            </section>
 
-              {voiceStatus.nextRetryAt > Date.now() && (
-                <p className="text-xs text-amber-300/90">
-                  {voiceStatus.lastReason || 'Ultron voice quota reached.'}{' '}
-                  {formatCooldownLabel(voiceStatus.nextRetryAt)} — no backup voice active, replies stay text-only until ready.
-                </p>
+            {/* Profile & Language */}
+            <section className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <UserRound className="h-4 w-4" style={{ color: accentColor }} />
+                <h2 className="font-display text-sm font-bold text-white">Identity &amp; Language</h2>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block space-y-1.5">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1AA]">
+                    <UserRound className="h-3 w-3" /> Display name
+                  </span>
+                  <input
+                    id="settings-name"
+                    type="text"
+                    value={settings.userName}
+                    onChange={(e) => onUpdateSettings({ userName: e.target.value })}
+                    className="min-h-[46px] w-full rounded-2xl border border-white/[0.09] bg-[#09090B] px-3.5 text-sm text-white focus:border-white/30 focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1AA]">
+                    <Sparkles className="h-3 w-3" /> Address me as
+                  </span>
+                  <input
+                    id="settings-callme"
+                    type="text"
+                    value={settings.callMe}
+                    onChange={(e) => onUpdateSettings({ callMe: e.target.value })}
+                    placeholder="sir / boss / name"
+                    className="min-h-[46px] w-full rounded-2xl border border-white/[0.09] bg-[#09090B] px-3.5 text-sm text-white placeholder:text-[#71717A] focus:border-white/30 focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1AA]">
+                    <MapPin className="h-3 w-3" /> Default city
+                  </span>
+                  <input
+                    id="settings-city"
+                    type="text"
+                    value={settings.city}
+                    onChange={(e) => onUpdateSettings({ city: e.target.value })}
+                    className="min-h-[46px] w-full rounded-2xl border border-white/[0.09] bg-[#09090B] px-3.5 text-sm text-white focus:border-white/30 focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1AA]">
+                  <Globe className="h-3 w-3" /> Reply &amp; voice language
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['Hinglish', 'English', 'Hindi'] as Language[]).map((lang) => {
+                    const active = settings.language === lang;
+                    return (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => onUpdateSettings({ language: lang })}
+                        className="min-h-[44px] rounded-2xl border text-xs font-bold transition-all active:scale-[0.97] cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: accentColor,
+                                borderColor: accentColor,
+                                color: accentInk,
+                              }
+                            : {
+                                backgroundColor: '#09090B',
+                                borderColor: 'rgba(255,255,255,0.08)',
+                                color: '#A1A1AA',
+                              }
+                        }
+                      >
+                        {lang}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* ================= VOICE TAB ================= */}
+        {activeSection === 'voice' && (
+          <>
+            {/* Signature Voice Studio Card */}
+            <section className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+                    style={{ backgroundColor: `${accentColor}1E`, color: accentColor }}
+                  >
+                    {isSpeaking ? (
+                      <div className="flex h-4 items-center gap-0.5">
+                        <span className="ou-eq-bar w-[3px] rounded-full" style={{ backgroundColor: accentColor, height: '14px' }} />
+                        <span className="ou-eq-bar w-[3px] rounded-full" style={{ backgroundColor: accentColor, height: '14px', animationDelay: '0.16s' }} />
+                        <span className="ou-eq-bar w-[3px] rounded-full" style={{ backgroundColor: accentColor, height: '14px', animationDelay: '0.32s' }} />
+                      </div>
+                    ) : (
+                      <Waves className="h-5 w-5" />
+                    )}
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-white">
+                      Charon · Deep Ultron
+                    </h2>
+                    <p className="text-[11px] text-[#A1A1AA]">
+                      Studio neural voice with live metallic FX shaping
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => (isSpeaking ? onStopVoice() : onPreviewVoice(voiceTestLine))}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl px-4 text-xs font-bold transition-transform active:scale-[0.97] cursor-pointer"
+                  style={{ backgroundColor: accentColor, color: accentInk }}
+                >
+                  {isSpeaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-4 w-4" />}
+                  <span>
+                    {isSynthLoading ? 'Synthesizing…' : isSpeaking ? 'Stop' : 'Preview voice'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Acoustic Tuning Sliders */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <SliderCard
+                  id="settings-fx"
+                  label="Metallic FX"
+                  valueLabel={settings.ultronFx === 0 ? 'Natural' : settings.ultronFx.toFixed(1)}
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  value={settings.ultronFx}
+                  accentColor={accentColor}
+                  onChange={(val) => onUpdateSettings({ ultronFx: val })}
+                />
+                <SliderCard
+                  id="settings-rate"
+                  label="Speech speed"
+                  valueLabel={`${settings.rate.toFixed(2)}×`}
+                  min={0.7}
+                  max={1.5}
+                  step={0.05}
+                  value={settings.rate}
+                  accentColor={accentColor}
+                  onChange={(val) => onUpdateSettings({ rate: val })}
+                />
+                <SliderCard
+                  id="settings-sens"
+                  label="Mic sensitivity"
+                  valueLabel={`${settings.sensitivity} / 5`}
+                  min={1}
+                  max={5}
+                  step={1}
+                  value={settings.sensitivity}
+                  accentColor={accentColor}
+                  onChange={(val) => onUpdateSettings({ sensitivity: val })}
+                />
+                <SliderCard
+                  id="settings-pause"
+                  label="Pause window"
+                  valueLabel={`${settings.pauseMs}ms`}
+                  min={800}
+                  max={2500}
+                  step={100}
+                  value={settings.pauseMs}
+                  accentColor={accentColor}
+                  onChange={(val) => onUpdateSettings({ pauseMs: val })}
+                />
+              </div>
+
+              {voiceStatus && (
+                <div className="rounded-2xl border border-white/[0.07] bg-[#09090B] p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-[#71717A]">
+                        Voice Pipeline Status
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-white">
+                        {describeVoiceProvider(voiceStatus.activeProvider)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {onRetryNeuralVoice && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRetryNeuralVoice();
+                            onPreviewVoice(voiceTestLine);
+                          }}
+                          className="min-h-[34px] rounded-xl border border-white/[0.1] bg-[#191920] px-3 text-[11px] font-semibold text-white hover:bg-[#22222B] cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      )}
+                      {onRefreshTtsStatus && (
+                        <button
+                          type="button"
+                          aria-label="Refresh voice status"
+                          onClick={onRefreshTtsStatus}
+                          className="flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-white/[0.08] bg-[#191920] text-[#A1A1AA] hover:text-white cursor-pointer"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="rounded-xl bg-[#111116] px-3 py-2 text-[#A1A1AA]">
+                      Primary:{' '}
+                      <span className="font-semibold text-white">
+                        {serverTtsStatus
+                          ? serverTtsStatus.primary.available
+                            ? 'Ready'
+                            : `${serverTtsStatus.primary.cooldownSec}s`
+                          : '…'}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-[#111116] px-3 py-2 text-[#A1A1AA]">
+                      Backup:{' '}
+                      <span className="font-semibold text-white">
+                        {serverTtsStatus
+                          ? serverTtsStatus.fallback.available
+                            ? 'Ready'
+                            : `${serverTtsStatus.fallback.cooldownSec}s`
+                          : '…'}
+                      </span>
+                    </div>
+                  </div>
+                  {voiceStatus.nextRetryAt > Date.now() && (
+                    <p className="text-[11px] text-amber-300">
+                      {voiceStatus.lastReason || 'Voice quota reached.'}{' '}
+                      {formatCooldownLabel(voiceStatus.nextRetryAt)}
+                    </p>
+                  )}
+                </div>
               )}
-            </div>
-          )}
+            </section>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="settings-mode" className="block text-xs text-zinc-400">
-                Response style
-              </label>
-              <select
-                id="settings-mode"
-                value={settings.mode}
-                onChange={(e) => onUpdateSettings({ mode: e.target.value as AssistantMode })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#141419] px-3 text-sm text-white focus:border-white/35 focus:outline-none"
-              >
-                <option value="balanced">Balanced</option>
-                <option value="fast">Fast</option>
-                <option value="concise">Concise (Voice first)</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="settings-thinking" className="block text-xs text-zinc-400">
-                Reasoning depth
-              </label>
-              <select
-                id="settings-thinking"
-                value={settings.thinkingLevel}
-                onChange={(e) =>
-                  onUpdateSettings({ thinkingLevel: e.target.value as ThinkingLevel })
-                }
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/12 bg-[#141419] px-3 text-sm text-white focus:border-white/35 focus:outline-none"
-              >
-                <option value="minimal">Minimal (Fastest)</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High (Deepest)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-1">
-            <div>
-              <div className="flex justify-between text-xs">
-                <label htmlFor="settings-rate" className="text-zinc-400">Speech speed</label>
-                <span className="font-mono text-zinc-200">{settings.rate.toFixed(2)}×</span>
+            {/* Response Style & Reasoning Depth (Tactile Cards — No Plain Select!) */}
+            <section className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Sliders className="h-4 w-4" style={{ color: accentColor }} />
+                <h2 className="font-display text-sm font-bold text-white">Thinking &amp; Style</h2>
               </div>
-              <input
-                id="settings-rate"
-                type="range"
-                min={0.7}
-                max={1.5}
-                step={0.05}
-                value={settings.rate}
-                onChange={(e) => onUpdateSettings({ rate: Number(e.target.value) })}
-                className="mt-2 w-full accent-white"
-              />
-            </div>
 
-            <div>
-              <div className="flex justify-between text-xs">
-                <label htmlFor="settings-sens" className="text-zinc-400">Mic sensitivity</label>
-                <span className="font-mono text-zinc-200">{settings.sensitivity}/5</span>
+              <div className="space-y-2">
+                <p className="text-[11px] font-medium text-[#A1A1AA]">Response style</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {RESPONSE_MODES.map((m) => {
+                    const active = settings.mode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ mode: m.id })}
+                        className="flex min-h-[60px] flex-col items-start justify-center rounded-2xl border px-3 py-2 text-left transition-all active:scale-[0.97] cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: `${accentColor}1E`,
+                                borderColor: `${accentColor}88`,
+                              }
+                            : {
+                                backgroundColor: '#09090B',
+                                borderColor: 'rgba(255,255,255,0.07)',
+                              }
+                        }
+                      >
+                        <span className="text-xs font-bold text-white">{m.label}</span>
+                        <span className="text-[10px] text-[#A1A1AA]">{m.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <input
-                id="settings-sens"
-                type="range"
-                min={1}
-                max={5}
-                step={1}
-                value={settings.sensitivity}
-                onChange={(e) => onUpdateSettings({ sensitivity: Number(e.target.value) })}
-                className="mt-2 w-full accent-white"
-              />
-            </div>
 
-            <div>
-              <div className="flex justify-between text-xs">
-                <label htmlFor="settings-pause" className="text-zinc-400">Pause window</label>
-                <span className="font-mono text-zinc-200">{settings.pauseMs}ms</span>
+              <div className="space-y-2">
+                <p className="text-[11px] font-medium text-[#A1A1AA]">Reasoning depth</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {THINKING_DEPTHS.map((d) => {
+                    const active = settings.thinkingLevel === d.id;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ thinkingLevel: d.id })}
+                        className="flex min-h-[56px] flex-col items-start justify-center rounded-2xl border px-3 py-2 text-left transition-all active:scale-[0.97] cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: `${accentColor}1E`,
+                                borderColor: `${accentColor}88`,
+                              }
+                            : {
+                                backgroundColor: '#09090B',
+                                borderColor: 'rgba(255,255,255,0.07)',
+                              }
+                        }
+                      >
+                        <span className="text-xs font-bold text-white">{d.label}</span>
+                        <span className="text-[10px] text-[#A1A1AA]">{d.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <input
-                id="settings-pause"
-                type="range"
-                min={800}
-                max={2500}
-                step={100}
-                value={settings.pauseMs}
-                onChange={(e) => onUpdateSettings({ pauseMs: Number(e.target.value) })}
-                className="mt-2 w-full accent-white"
-              />
-            </div>
-          </div>
+            </section>
 
-          <div className="divide-y divide-white/[0.07]">
-            <ToggleRow
-              label="Auto-speak replies"
-              description="Read assistant answers aloud automatically using Ultron's voice."
-              checked={settings.autoSpeak}
-              accentColor={accentColor}
-              onChange={(autoSpeak) => onUpdateSettings({ autoSpeak })}
-            />
-            <ToggleRow
-              label="Auto-extract facts (LocalFactStore)"
-              description="Automatically learn durable facts & preferences from voice/chat into memory_facts.jsonl format as unverified auto facts."
-              checked={settings.autoExtractMemory}
-              accentColor={accentColor}
-              onChange={(autoExtractMemory) => onUpdateSettings({ autoExtractMemory })}
-            />
-            <ToggleRow
-              label="Allow barge-in interrupt"
-              description="Stop speaking immediately when you say a stop word or tap the core."
-              checked={settings.bargeIn}
-              accentColor={accentColor}
-              onChange={(bargeIn) => onUpdateSettings({ bargeIn })}
-            />
-            <div id="settings-wake-word" className="pb-1">
+            {/* Wake Word Studio */}
+            <section
+              id="settings-wake-word"
+              className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-3"
+            >
               <ToggleRow
-                label={`Wake word mode (“${settings.wakeWord}”)`}
-                description="Listen continuously while the app is open and respond to your custom wake word."
+                label={`Wake word (“${settings.wakeWord}”)`}
+                description="Listen hands-free while the app stays open."
                 checked={settings.handsFreeWake}
                 accentColor={accentColor}
                 onChange={(handsFreeWake) => onUpdateSettings({ handsFreeWake })}
               />
 
-              <div className="mb-3 rounded-2xl border border-white/[0.08] bg-[#141419] p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="wake-word-input" className="text-xs font-medium text-zinc-200">
-                    Customize wake word
-                  </label>
-                  <span className="text-[11px] text-zinc-500">
-                    Say “Hey {settings.wakeWord}” or “{settings.wakeWord}, …”
-                  </span>
-                </div>
-
+              <div className="rounded-2xl border border-white/[0.07] bg-[#09090B] p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     id="wake-word-input"
@@ -723,13 +965,13 @@ export function SettingsView({
                       }
                     }}
                     placeholder={DEFAULT_WAKE_WORD}
-                    className="min-h-[44px] min-w-[140px] flex-1 rounded-xl border border-white/12 bg-[#191920] px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-white/35 focus:outline-none"
+                    className="min-h-[44px] min-w-[140px] flex-1 rounded-xl border border-white/[0.1] bg-[#141419] px-3.5 text-sm text-white placeholder:text-[#71717A] focus:border-white/30 focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => applyWakeWord(wakeDraft)}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-xs font-semibold text-white cursor-pointer"
-                    style={{ backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' }}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-xs font-bold cursor-pointer"
+                    style={{ backgroundColor: accentColor, color: accentInk }}
                   >
                     Save
                   </button>
@@ -737,16 +979,15 @@ export function SettingsView({
                     <button
                       type="button"
                       onClick={() => applyWakeWord(DEFAULT_WAKE_WORD)}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.09] cursor-pointer"
+                      className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-white/[0.1] bg-[#141419] text-[#A1A1AA] hover:text-white cursor-pointer"
+                      aria-label="Reset wake word"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Reset</span>
+                      <RotateCcw className="h-4 w-4" />
                     </button>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[11px] text-zinc-500">Quick presets:</span>
                   {WAKE_WORD_PRESETS.map((preset) => {
                     const active = settings.wakeWord.toLowerCase() === preset.toLowerCase();
                     return (
@@ -755,11 +996,20 @@ export function SettingsView({
                         type="button"
                         aria-pressed={active}
                         onClick={() => applyWakeWord(preset)}
-                        className={`min-h-[34px] rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                        className="min-h-[34px] rounded-xl border px-3 text-xs font-semibold transition-all cursor-pointer"
+                        style={
                           active
-                            ? 'border-white/35 bg-white/[0.12] text-white'
-                            : 'border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.07]'
-                        }`}
+                            ? {
+                                backgroundColor: `${accentColor}22`,
+                                borderColor: `${accentColor}77`,
+                                color: '#FFFFFF',
+                              }
+                            : {
+                                backgroundColor: '#111116',
+                                borderColor: 'rgba(255,255,255,0.07)',
+                                color: '#A1A1AA',
+                              }
+                        }
                       >
                         {preset}
                       </button>
@@ -767,10 +1017,7 @@ export function SettingsView({
                   })}
                 </div>
 
-                {wakeNote && (
-                  <p className="text-xs text-emerald-300">{wakeNote}</p>
-                )}
-
+                {wakeNote && <p className="text-xs text-emerald-300">{wakeNote}</p>}
                 {settings.handsFreeWake && (
                   <p
                     className={`text-xs ${
@@ -780,368 +1027,535 @@ export function SettingsView({
                         ? 'text-amber-300'
                         : isWakeListening
                         ? 'text-emerald-300'
-                        : 'text-zinc-400'
+                        : 'text-[#A1A1AA]'
                     }`}
                   >
                     {!voiceSupported
-                      ? 'Speech recognition is not supported in this browser. Use Chrome on Android or desktop.'
+                      ? 'Speech recognition is unavailable in this browser. Try Chrome.'
                       : voiceError
                       ? voiceError
                       : isWakeArmed
-                      ? `Wake word heard — speak your command now.`
+                      ? 'Wake word heard — speak your command now.'
                       : isWakeListening
-                      ? `Listening for “${settings.wakeWord}” (say “${settings.wakeWord}” or “Hey ${settings.wakeWord}, …”)`
-                      : 'Waiting for microphone… if paused, tap the Ultron core once to start.'}
+                      ? `Listening for “${settings.wakeWord}”…`
+                      : 'Waiting for mic — tap the core once to start.'}
                   </p>
                 )}
               </div>
+            </section>
+
+            {/* Smart Behavior Switches */}
+            <section className="rounded-3xl border border-white/[0.08] bg-[#111116] px-4 sm:px-5 divide-y divide-white/[0.06]">
+              <ToggleRow
+                label="Auto-speak replies"
+                description="Read assistant replies out loud automatically."
+                checked={settings.autoSpeak}
+                accentColor={accentColor}
+                onChange={(autoSpeak) => onUpdateSettings({ autoSpeak })}
+              />
+              <ToggleRow
+                label="Barge-in interrupt"
+                description="Stop speaking immediately when you speak or tap the core."
+                checked={settings.bargeIn}
+                accentColor={accentColor}
+                onChange={(bargeIn) => onUpdateSettings({ bargeIn })}
+              />
+              <ToggleRow
+                label="Auto-learn facts"
+                description="Remember useful details from conversations locally."
+                checked={settings.autoExtractMemory}
+                accentColor={accentColor}
+                onChange={(autoExtractMemory) => onUpdateSettings({ autoExtractMemory })}
+              />
+              <ToggleRow
+                label="Live web search"
+                description="Uses real-time search when enabled and quota allows."
+                checked={settings.webSearch}
+                accentColor={accentColor}
+                onChange={(webSearch) => onUpdateSettings({ webSearch })}
+              />
+            </section>
+          </>
+        )}
+
+        {/* ================= MIC & VOICE ID TAB ================= */}
+        {activeSection === 'mic' && (
+          <section className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-sm font-bold text-white">Microphone Calibration</h2>
+                <p className="mt-0.5 text-xs text-[#A1A1AA]">
+                  Live input meter &amp; 3-phrase local Voice ID baseline
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={toggleMicTest}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border px-4 text-xs font-bold transition-all active:scale-[0.97] cursor-pointer"
+                style={
+                  testingMic
+                    ? {
+                        backgroundColor: 'rgba(239,68,68,0.16)',
+                        borderColor: 'rgba(239,68,68,0.45)',
+                        color: '#FCA5A5',
+                      }
+                    : {
+                        backgroundColor: '#191920',
+                        borderColor: 'rgba(255,255,255,0.1)',
+                        color: '#FFFFFF',
+                      }
+                }
+              >
+                {testingMic ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4 text-sky-300" />}
+                <span>{testingMic ? 'Stop test' : 'Test mic'}</span>
+              </button>
             </div>
-            <ToggleRow
-              label="Web search grounding"
-              description="Attempts live search when enabled; falls back cleanly if search quota is reached."
-              checked={settings.webSearch}
-              accentColor={accentColor}
-              onChange={(webSearch) => onUpdateSettings({ webSearch })}
-            />
-          </div>
-        </section>
 
-        {/* Voice ID 3-Phrase Enrollment + Mic Meter */}
-        <section className="rounded-3xl border border-white/[0.08] bg-[#191920] p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-display font-semibold text-white">Voice ID & microphone</h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Calibrate a 3-phrase local voice energy baseline so OpenUltron tunes to your voice level.
-              </p>
+            {/* 18-bar Live Equalizer Meter */}
+            <div className="flex h-20 items-center justify-center gap-1.5 rounded-2xl border border-white/[0.06] bg-[#09090B] px-4">
+              {Array.from({ length: EQ_BARS }).map((_, idx) => {
+                const centerWeight = 1 - Math.abs(idx - (EQ_BARS - 1) / 2) / (EQ_BARS / 2);
+                const level =
+                  testingMic || enrollRecording
+                    ? Math.max(12, Math.min(100, micLevel * (0.45 + centerWeight * 0.75)))
+                    : 10;
+                return (
+                  <span
+                    key={idx}
+                    className="w-1.5 rounded-full transition-all duration-75"
+                    style={{
+                      height: `${level}%`,
+                      backgroundColor:
+                        testingMic || enrollRecording
+                          ? idx % 4 === 0
+                            ? '#38BDF8'
+                            : accentColor
+                          : 'rgba(255,255,255,0.14)',
+                    }}
+                  />
+                );
+              })}
             </div>
-            <button
-              type="button"
-              onClick={toggleMicTest}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 text-xs font-medium text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
-            >
-              <Mic className="h-4 w-4" />
-              <span>{testingMic ? 'Stop test' : 'Test mic'}</span>
-            </button>
-          </div>
 
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-            <div
-              className="h-full rounded-full transition-[width] duration-75"
-              style={{ width: `${micLevel}%`, backgroundColor: accentColor }}
-            />
-          </div>
-          {micNote && <p className="text-xs text-rose-300">{micNote}</p>}
+            {micNote && <p className="text-xs text-rose-300">{micNote}</p>}
 
-          <div className="border-t border-white/[0.07] pt-4">
-            {voiceId?.enrolled && enrollStep === null ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-5 w-5 text-emerald-400 shrink-0" />
-                  <div>
-                    <p className="text-sm font-medium text-white">Voice ID calibrated</p>
-                    <p className="text-xs text-zinc-400 font-mono">
-                      {voiceId.samples} phrases · threshold {voiceId.threshold}
-                    </p>
+            <div className="border-t border-white/[0.07] pt-4">
+              {voiceId?.enrolled && enrollStep === null ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.08] p-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
+                      <ShieldCheck className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-white">Voice ID calibrated</p>
+                      <p className="font-mono text-[11px] text-emerald-200/80">
+                        {voiceId.samples} phrases · threshold {voiceId.threshold}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEnrollEnergy([]);
+                        setEnrollStep(0);
+                        setEnrollNote(null);
+                      }}
+                      className="min-h-[38px] rounded-xl border border-white/[0.12] bg-[#191920] px-3.5 text-xs font-semibold text-white hover:bg-[#22222B] cursor-pointer"
+                    >
+                      Re-enroll
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSaveVoiceId(null)}
+                      className="min-h-[38px] rounded-xl border border-white/[0.08] px-3 text-xs text-[#A1A1AA] hover:text-rose-300 cursor-pointer"
+                    >
+                      Clear
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+              ) : enrollStep !== null ? (
+                <div className="space-y-3 rounded-2xl border border-white/[0.1] bg-[#09090B] p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-[#A1A1AA]">
+                      Phrase {enrollStep + 1} of {VOICE_PHRASES.length}
+                    </p>
+                    <div className="flex gap-1.5">
+                      {VOICE_PHRASES.map((_, idx) => (
+                        <span
+                          key={idx}
+                          className="h-1.5 w-6 rounded-full"
+                          style={{
+                            backgroundColor:
+                              idx < enrollStep
+                                ? '#34D399'
+                                : idx === enrollStep
+                                ? accentColor
+                                : 'rgba(255,255,255,0.12)',
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-base font-display font-semibold text-white">
+                    “
+                    {enrollStep === 0
+                      ? `Hey ${settings.wakeWord}, show me today’s plan.`
+                      : VOICE_PHRASES[enrollStep]}
+                    ”
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={enrollRecording}
+                      onClick={() => void recordPhraseSample()}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl px-4 text-xs font-bold disabled:opacity-60 cursor-pointer"
+                      style={{ backgroundColor: accentColor, color: accentInk }}
+                    >
+                      {enrollRecording ? <Activity className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                      <span>{enrollRecording ? 'Listening (2.4s)…' : 'Record phrase'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopAudio();
+                        setEnrollStep(null);
+                        setEnrollEnergy([]);
+                      }}
+                      className="min-h-[44px] rounded-2xl border border-white/[0.1] px-4 text-xs font-semibold text-[#A1A1AA] hover:text-white cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEnrollEnergy([]);
+                    setEnrollStep(0);
+                    setEnrollNote(null);
+                  }}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                  style={{ backgroundColor: accentColor, color: accentInk }}
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Enroll Voice ID (3 quick phrases)</span>
+                </button>
+              )}
+              {enrollNote && <p className="mt-2.5 text-xs text-emerald-300">{enrollNote}</p>}
+            </div>
+          </section>
+        )}
+
+        {/* ================= PERSONA TAB ================= */}
+        {activeSection === 'persona' && (
+          <section className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-sm font-bold text-white">Tone &amp; Character</h2>
+                <p className="mt-0.5 text-xs text-[#A1A1AA]">
+                  Shape how Ultron talks, reacts &amp; expresses opinions
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onPreviewVoice(pickSignatureDialogue(settings.language))}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-2xl border border-white/[0.1] bg-[#191920] px-3.5 text-xs font-semibold text-white hover:bg-[#22222B] cursor-pointer"
+              >
+                <Volume2 className="h-4 w-4" style={{ color: accentColor }} />
+                <span>Signature line</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {(['classic', 'tactical', 'witty'] as PersonaMode[]).map((modeKey) => {
+                const meta = PERSONA_META[modeKey];
+                const active = settings.personaMode === modeKey;
+                return (
                   <button
+                    key={modeKey}
                     type="button"
-                    onClick={() => {
-                      setEnrollEnergy([]);
-                      setEnrollStep(0);
-                      setEnrollNote(null);
+                    onClick={() => onUpdateSettings({ personaMode: modeKey })}
+                    className="flex min-h-[84px] flex-col items-start rounded-2xl border p-4 text-left transition-all active:scale-[0.98] cursor-pointer"
+                    style={{
+                      backgroundColor: active ? `${accentColor}16` : '#09090B',
+                      borderColor: active ? `${accentColor}88` : 'rgba(255,255,255,0.07)',
                     }}
-                    className="min-h-[42px] rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] cursor-pointer"
                   >
-                    Re-enroll
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="font-display text-sm font-bold text-white">
+                        {meta.label}
+                      </span>
+                      {active && (
+                        <span
+                          className="flex h-5 w-5 items-center justify-center rounded-full"
+                          style={{ backgroundColor: accentColor, color: accentInk }}
+                        >
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-snug text-[#A1A1AA]">{meta.desc}</p>
                   </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 border-t border-white/[0.07] pt-4 md:grid-cols-2">
+              {/* Likes */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-bold text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ThumbsUp className="h-3.5 w-3.5" /> Pasand (Likes)
+                  </span>
+                  <span className="font-mono text-[10px] opacity-80">
+                    {settings.ultronLikes.length}/12
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {settings.ultronLikes.map((item, idx) => (
+                    <span
+                      key={`like_${idx}_${item}`}
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 py-1.5 text-xs text-emerald-100"
+                    >
+                      <span className="truncate">{item}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove like ${item}`}
+                        onClick={() =>
+                          onUpdateSettings({
+                            ultronLikes: settings.ultronLikes.filter((_, i) => i !== idx),
+                          })
+                        }
+                        className="shrink-0 text-emerald-300/70 hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newLike}
+                    onChange={(e) => setNewLike(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addLike();
+                      }
+                    }}
+                    maxLength={140}
+                    placeholder="Add a like…"
+                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#09090B] px-3 text-xs text-white placeholder:text-[#71717A] focus:border-white/30 focus:outline-none"
+                  />
                   <button
                     type="button"
-                    onClick={() => onSaveVoiceId(null)}
-                    className="min-h-[42px] rounded-xl border border-white/12 px-3.5 text-xs text-zinc-400 hover:text-rose-300 cursor-pointer"
+                    onClick={addLike}
+                    disabled={!newLike.trim() || settings.ultronLikes.length >= 12}
+                    className="inline-flex min-h-[42px] items-center gap-1 rounded-xl px-3.5 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    style={{ backgroundColor: accentColor, color: accentInk }}
                   >
-                    Clear
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add</span>
                   </button>
                 </div>
               </div>
-            ) : enrollStep !== null ? (
-              <div className="space-y-3 rounded-2xl border border-white/10 bg-[#141419] p-4">
-                <p className="text-xs font-mono text-zinc-400">
-                  Phrase {enrollStep + 1} of {VOICE_PHRASES.length}
+
+              {/* Dislikes */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-bold text-rose-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ThumbsDown className="h-3.5 w-3.5" /> Na-Pasand (Dislikes)
+                  </span>
+                  <span className="font-mono text-[10px] opacity-80">
+                    {settings.ultronDislikes.length}/12
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {settings.ultronDislikes.map((item, idx) => (
+                    <span
+                      key={`dislike_${idx}_${item}`}
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-2.5 py-1.5 text-xs text-rose-100"
+                    >
+                      <span className="truncate">{item}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove dislike ${item}`}
+                        onClick={() =>
+                          onUpdateSettings({
+                            ultronDislikes: settings.ultronDislikes.filter((_, i) => i !== idx),
+                          })
+                        }
+                        className="shrink-0 text-rose-300/70 hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newDislike}
+                    onChange={(e) => setNewDislike(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addDislike();
+                      }
+                    }}
+                    maxLength={140}
+                    placeholder="Add a dislike…"
+                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#09090B] px-3 text-xs text-white placeholder:text-[#71717A] focus:border-white/30 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={addDislike}
+                    disabled={!newDislike.trim() || settings.ultronDislikes.length >= 12}
+                    className="inline-flex min-h-[42px] items-center gap-1 rounded-xl px-3.5 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    style={{ backgroundColor: accentColor, color: accentInk }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-white/[0.07] pt-3">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateSettings({
+                    personaMode: 'classic',
+                    ultronLikes: [...DEFAULT_ULTRON_LIKES],
+                    ultronDislikes: [...DEFAULT_ULTRON_DISLIKES],
+                  })
+                }
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#191920] px-3.5 text-xs font-semibold text-[#E4E4E7] hover:bg-[#22222B] cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset defaults</span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ================= SYSTEM TAB ================= */}
+        {activeSection === 'system' && (
+          <div className="space-y-3">
+            <section className="rounded-3xl border border-white/[0.08] bg-[#111116] p-4 sm:p-5 space-y-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
+                  <Database className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="font-display text-sm font-bold text-white">Local-first Privacy</h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
+                    Conversations, reminders, agents, documents, logs, and Voice ID stay stored
+                    privately on this device. Install OpenUltron for a full-screen app experience.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-1">
+                <PWAInstallButton />
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-rose-500/20 bg-rose-500/[0.04] p-4 sm:p-5 space-y-3">
+              <div>
+                <h2 className="font-display text-sm font-bold text-rose-200">Reset Local Vault</h2>
+                <p className="mt-0.5 text-xs text-[#A1A1AA]">
+                  Permanently clears saved chats, memories, reminders, and Voice ID from this browser.
                 </p>
-                <p className="text-sm font-medium text-white">
-                  “{enrollStep === 0 ? `Hey ${settings.wakeWord}, show me today’s plan.` : VOICE_PHRASES[enrollStep]}”
-                </p>
+              </div>
+              {!confirmClear ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 text-xs font-bold text-rose-200 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Clear local data</span>
+                </button>
+              ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={enrollRecording}
-                    onClick={() => void recordPhraseSample()}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
-                    style={{ backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' }}
+                    onClick={() => {
+                      onClearAllData();
+                      setConfirmClear(false);
+                    }}
+                    className="min-h-[44px] rounded-2xl bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-500 cursor-pointer"
                   >
-                    {enrollRecording ? <Check className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                    <span>{enrollRecording ? 'Listening (2.4s)…' : 'Record phrase'}</span>
+                    Confirm wipe
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      stopAudio();
-                      setEnrollStep(null);
-                      setEnrollEnergy([]);
-                    }}
-                    className="min-h-[44px] rounded-xl border border-white/12 px-4 text-xs text-zinc-300 hover:bg-white/[0.08] cursor-pointer"
+                    onClick={() => setConfirmClear(false)}
+                    className="min-h-[44px] rounded-2xl border border-white/[0.12] px-4 text-xs font-semibold text-[#E4E4E7] hover:bg-white/[0.06] cursor-pointer"
                   >
                     Cancel
                   </button>
                 </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setEnrollEnergy([]);
-                  setEnrollStep(0);
-                  setEnrollNote(null);
-                }}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white cursor-pointer"
-                style={{ backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' }}
-              >
-                <ShieldCheck className="h-4 w-4" />
-                <span>Enroll Voice ID (3 phrases)</span>
-              </button>
-            )}
-            {enrollNote && <p className="mt-2 text-xs text-zinc-300">{enrollNote}</p>}
+              )}
+            </section>
           </div>
-        </section>
-
-        {/* Ultron Personality & Pasand / Na-Pasand */}
-        <section className="rounded-3xl border border-white/[0.08] bg-[#191920] p-5 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-display font-semibold text-white">
-                Ultron personality & Pasand / Na-Pasand
-              </h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Choose Ultron’s tone, hear a signature line, or edit its personal likes and dislikes.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onPreviewVoice(pickSignatureDialogue(settings.language))}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
-            >
-              <Volume2 className="h-4 w-4" style={{ color: accentColor }} />
-              <span>Speak signature dialogue</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {(['classic', 'tactical', 'witty'] as PersonaMode[]).map((modeKey) => {
-              const meta = PERSONA_META[modeKey];
-              const active = settings.personaMode === modeKey;
-              return (
-                <button
-                  key={modeKey}
-                  type="button"
-                  onClick={() => onUpdateSettings({ personaMode: modeKey })}
-                  className={`min-h-[68px] rounded-2xl border p-3.5 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'border-white/25 bg-white/[0.08]'
-                      : 'border-white/[0.08] bg-[#141419] hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-white">{meta.label}</span>
-                    {active && (
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' }}
-                      />
-                    )}
-                  </div>
-                  <p className="mt-1 text-[11px] leading-snug text-zinc-400">{meta.desc}</p>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 border-t border-white/[0.07] pt-4">
-            {/* Likes (Pasand) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
-                <ThumbsUp className="h-3.5 w-3.5" />
-                <span>Likes (Pasand) · {settings.ultronLikes.length}/12</span>
-              </div>
-              <div className="space-y-1.5">
-                {settings.ultronLikes.map((item, idx) => (
-                  <div
-                    key={`like_${idx}_${item}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#141419] px-3 py-2 text-xs text-zinc-200"
-                  >
-                    <span className="min-w-0 break-words">{item}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove like ${item}`}
-                      onClick={() =>
-                        onUpdateSettings({
-                          ultronLikes: settings.ultronLikes.filter((_, i) => i !== idx),
-                        })
-                      }
-                      className="shrink-0 rounded-lg p-1 text-zinc-500 hover:bg-white/[0.08] hover:text-zinc-200 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newLike}
-                  onChange={(e) => setNewLike(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addLike();
-                    }
-                  }}
-                  maxLength={140}
-                  placeholder="Add something Ultron likes…"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-white/10 bg-[#141419] px-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-white/25 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={addLike}
-                  disabled={!newLike.trim() || settings.ultronLikes.length >= 12}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer"
-                  style={{ backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' }}
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Add</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Dislikes (Na-Pasand) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
-                <ThumbsDown className="h-3.5 w-3.5" />
-                <span>Dislikes (Na-Pasand) · {settings.ultronDislikes.length}/12</span>
-              </div>
-              <div className="space-y-1.5">
-                {settings.ultronDislikes.map((item, idx) => (
-                  <div
-                    key={`dislike_${idx}_${item}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#141419] px-3 py-2 text-xs text-zinc-200"
-                  >
-                    <span className="min-w-0 break-words">{item}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove dislike ${item}`}
-                      onClick={() =>
-                        onUpdateSettings({
-                          ultronDislikes: settings.ultronDislikes.filter((_, i) => i !== idx),
-                        })
-                      }
-                      className="shrink-0 rounded-lg p-1 text-zinc-500 hover:bg-white/[0.08] hover:text-zinc-200 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newDislike}
-                  onChange={(e) => setNewDislike(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addDislike();
-                    }
-                  }}
-                  maxLength={140}
-                  placeholder="Add something Ultron dislikes…"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-white/10 bg-[#141419] px-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-white/25 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={addDislike}
-                  disabled={!newDislike.trim() || settings.ultronDislikes.length >= 12}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer"
-                  style={{ backgroundColor: accentColor, color: 'var(--acc-ink, #09090B)' }}
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Add</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end border-t border-white/[0.07] pt-3">
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateSettings({
-                  personaMode: 'classic',
-                  ultronLikes: [...DEFAULT_ULTRON_LIKES],
-                  ultronDislikes: [...DEFAULT_ULTRON_DISLIKES],
-                })
-              }
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset defaults</span>
-            </button>
-          </div>
-        </section>
-
-        {/* Install & Privacy */}
-        <section className="rounded-3xl border border-white/[0.08] bg-[#191920] p-5 space-y-4">
-          <h2 className="text-sm font-display font-semibold text-white">Install & local data</h2>
-          <p className="text-xs text-zinc-400">
-            Conversations, reminders, agents, documents, logs, and Voice ID stay stored locally on this device.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <PWAInstallButton />
-
-            {!confirmClear ? (
-              <button
-                type="button"
-                onClick={() => setConfirmClear(true)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 text-sm font-medium text-zinc-200 hover:bg-rose-500/15 hover:text-rose-200 hover:border-rose-500/30 transition-colors cursor-pointer"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span>Clear local data</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearAllData();
-                    setConfirmClear(false);
-                  }}
-                  className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-sm font-medium text-white hover:bg-rose-500 cursor-pointer"
-                >
-                  Confirm wipe
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(false)}
-                  className="min-h-[44px] rounded-xl border border-white/12 px-4 text-sm text-zinc-300 hover:bg-white/[0.08] cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
+        )}
       </div>
+    </div>
+  );
+}
+
+interface SliderCardProps {
+  id: string;
+  label: string;
+  valueLabel: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  accentColor: string;
+  onChange: (value: number) => void;
+}
+
+function SliderCard({
+  id,
+  label,
+  valueLabel,
+  min,
+  max,
+  step,
+  value,
+  accentColor,
+  onChange,
+}: SliderCardProps) {
+  return (
+    <div className="rounded-2xl border border-white/[0.07] bg-[#09090B] p-3.5 space-y-2.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <label htmlFor={id} className="font-medium text-[#A1A1AA]">
+          {label}
+        </label>
+        <span
+          className="rounded-lg px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums"
+          style={{ backgroundColor: `${accentColor}1C`, color: accentColor }}
+        >
+          {valueLabel}
+        </span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full cursor-pointer"
+        style={{ accentColor }}
+      />
     </div>
   );
 }
@@ -1158,8 +1572,8 @@ function ToggleRow({ label, description, checked, accentColor, onChange }: Toggl
   return (
     <div className="flex items-center justify-between gap-4 py-3.5">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-zinc-100">{label}</p>
-        <p className="mt-0.5 text-xs text-zinc-400">{description}</p>
+        <p className="text-sm font-semibold text-white">{label}</p>
+        <p className="mt-0.5 text-xs text-[#A1A1AA]">{description}</p>
       </div>
       <button
         type="button"
@@ -1167,11 +1581,14 @@ function ToggleRow({ label, description, checked, accentColor, onChange }: Toggl
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer"
-        style={{ backgroundColor: checked ? accentColor : 'rgba(255,255,255,0.16)' }}
+        className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all cursor-pointer"
+        style={{
+          backgroundColor: checked ? accentColor : 'rgba(255,255,255,0.08)',
+          borderColor: checked ? accentColor : 'rgba(255,255,255,0.14)',
+        }}
       >
         <span
-          className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${
+          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
             checked ? 'translate-x-6' : 'translate-x-1'
           }`}
         />

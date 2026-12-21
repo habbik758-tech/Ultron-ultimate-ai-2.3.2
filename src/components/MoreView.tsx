@@ -7,11 +7,16 @@ import {
   GitBranch,
   Layers,
   Network,
+  Paintbrush,
+  PlugZap,
   ScrollText,
   SearchCheck,
   Settings as SettingsIcon,
+  ShieldCheck,
   Sparkles,
+  UserRound,
   Users,
+  Zap,
 } from 'lucide-react';
 import type { SourcesSubTab, TabId, UltronSettings } from '../types';
 import { M3Card, M3ListRow, M3SectionLabel } from './M3UI';
@@ -27,6 +32,8 @@ interface MoreViewProps {
   demoActive: boolean;
   onNavigate: (tab: TabId, subTab?: SourcesSubTab) => void;
   onOpenTour: () => void;
+  onOpenSetup?: () => void;
+  onOpenPermissionsDialog?: () => void;
   onToggleDemo: () => void;
 }
 
@@ -40,6 +47,8 @@ export function MoreView({
   demoActive,
   onNavigate,
   onOpenTour,
+  onOpenSetup,
+  onOpenPermissionsDialog,
   onToggleDemo,
 }: MoreViewProps) {
   const secondaryTint = '#A78BFA';
@@ -207,6 +216,49 @@ export function MoreView({
         </button>
       </div>
 
+      {/* Studio, Quick Actions & Profile */}
+      <section className="space-y-2">
+        <M3SectionLabel>Studio &amp; profile</M3SectionLabel>
+        <M3Card className="overflow-hidden divide-y divide-white/[0.06]">
+          <M3ListRow
+            active={activeTab === 'quickactions'}
+            accentColor={accentColor}
+            icon={<Zap className="h-5 w-5" style={{ color: accentColor }} />}
+            iconBg={`${accentColor}1A`}
+            title="Command Deck"
+            subtitle="Live voice launch, Website Forge & Code"
+            onClick={() => onNavigate('quickactions')}
+          />
+          <M3ListRow
+            active={activeTab === 'studio'}
+            accentColor={accentColor}
+            icon={<Paintbrush className="h-5 w-5 text-sky-300" />}
+            iconBg="rgba(56,189,248,0.16)"
+            title="Create Studio"
+            subtitle="Notes, code writer & HTML website builder"
+            onClick={() => onNavigate('studio')}
+          />
+          <M3ListRow
+            active={activeTab === 'account'}
+            accentColor={accentColor}
+            icon={<UserRound className="h-5 w-5 text-emerald-300" />}
+            iconBg="rgba(52,211,153,0.16)"
+            title="Operator Pass"
+            subtitle="Local identity badge, sign in & synced name"
+            onClick={() => onNavigate('account')}
+          />
+          <M3ListRow
+            active={activeTab === 'connections'}
+            accentColor={accentColor}
+            icon={<PlugZap className="h-5 w-5 text-cyan-300" />}
+            iconBg="rgba(34,211,238,0.16)"
+            title="Engine status"
+            subtitle="Live latency ping, Gemini, TTS & local vault"
+            onClick={() => onNavigate('connections')}
+          />
+        </M3Card>
+      </section>
+
       {/* System & Preferences */}
       <section className="space-y-2">
         <M3SectionLabel>Settings & system</M3SectionLabel>
@@ -289,6 +341,24 @@ export function MoreView({
             subtitle="Walk through voice, vision, memory & safety"
             onClick={onOpenTour}
           />
+          {onOpenSetup && (
+            <M3ListRow
+              icon={<Sparkles className="h-5 w-5" style={{ color: accentColor }} />}
+              iconBg={`${accentColor}1A`}
+              title="First-open setup"
+              subtitle="Replay the 4-page neural orb intro & permissions"
+              onClick={onOpenSetup}
+            />
+          )}
+          {onOpenPermissionsDialog && (
+            <M3ListRow
+              icon={<ShieldCheck className="h-5 w-5 text-emerald-300" />}
+              iconBg="rgba(16,185,129,0.16)"
+              title="Quick actions permission"
+              subtitle="Manage voice shortcut launch confirmation"
+              onClick={onOpenPermissionsDialog}
+            />
+          )}
           <M3ListRow
             icon={<Sparkles className="h-5 w-5" style={{ color: secondaryTint }} />}
             iconBg={`${secondaryTint}1A`}

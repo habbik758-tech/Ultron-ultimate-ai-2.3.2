@@ -2,6 +2,8 @@ export type TabId =
   | 'ultron'
   | 'chat'
   | 'vision'
+  | 'studio'
+  | 'quickactions'
   | 'pilot'
   | 'workflows'
   | 'agents'
@@ -14,8 +16,12 @@ export type TabId =
   | 'sources'
   | 'logs'
   | 'started'
+  | 'account'
+  | 'connections'
   | 'more'
   | 'settings';
+
+export type StudioMode = 'write' | 'website';
 
 export type SourcesSubTab = 'reminders' | 'memory' | 'brief' | 'docs' | 'connectors';
 

@@ -14,11 +14,15 @@ import {
   Menu,
   MessageSquare,
   Network,
+  Paintbrush,
+  PlugZap,
   Radio,
   ScrollText,
   SearchCheck,
   Settings as SettingsIcon,
+  UserRound,
   Users,
+  Zap,
 } from 'lucide-react';
 import {
   ACCENTS,
@@ -38,6 +42,7 @@ import {
   type Reminder,
   type SourceCitation,
   type SourcesSubTab,
+  type StudioMode,
   type TabId,
   type UltronSettings,
   type UploadedDoc,
@@ -193,11 +198,21 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { MoreView } from './components/MoreView';
 import { getAccentInk } from './components/M3UI';
+import { SplashScreen } from './components/SplashScreen';
+import { SetupWizard } from './components/SetupWizard';
+import { OrbShowcaseModal } from './components/OrbShowcaseModal';
+import { OpenAppsDialog } from './components/OpenAppsDialog';
+import { QuickActionsView } from './components/QuickActionsView';
+import { StudioView } from './components/StudioView';
+import { AccountView } from './components/AccountView';
+import { ConnectionsView } from './components/ConnectionsView';
 
 const ALL_NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof Radio }> = [
   { id: 'ultron', label: 'Ultron', icon: Radio },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'vision', label: 'Vision', icon: Camera },
+  { id: 'studio', label: 'Create Studio', icon: Paintbrush },
+  { id: 'quickactions', label: 'Quick actions', icon: Zap },
   { id: 'pilot', label: 'Pilot', icon: Crosshair },
   { id: 'workflows', label: 'Workflows', icon: GitBranch },
   { id: 'agents', label: 'Agents', icon: Bot },
@@ -210,6 +225,8 @@ const ALL_NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof Radio }> = [
   { id: 'sources', label: 'Sources', icon: Database },
   { id: 'logs', label: 'Logs', icon: ScrollText },
   { id: 'started', label: 'Get started', icon: Compass },
+  { id: 'account', label: 'Account', icon: UserRound },
+  { id: 'connections', label: 'Connections', icon: PlugZap },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
 
@@ -221,6 +238,10 @@ const MOBILE_PRIMARY_TABS: Array<{ id: TabId; label: string; icon: typeof Radio 
 ];
 
 const MORE_SUB_TABS: Record<string, string> = {
+  quickactions: 'Quick actions',
+  studio: 'Create Studio',
+  account: 'Account',
+  connections: 'Connections',
   synq: 'SYNQ research',
   mnemos: 'Mnemos vault',
   hindsight: 'Hindsight banks',
@@ -245,12 +266,38 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('ultron');
   const [sourcesSubTab, setSourcesSubTab] = useState<SourcesSubTab>('reminders');
   const [tourOpen, setTourOpen] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [showSetup, setShowSetup] = useState(() => {
+    try {
+      return localStorage.getItem('ultron_setup_wizard_done_v1') !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const [showOpenAppsDialog, setShowOpenAppsDialog] = useState(false);
+  const [studioMode, setStudioMode] = useState<StudioMode>('write');
+  const [studioStarterPrompt, setStudioStarterPrompt] = useState('');
   const lastSpokenRef = useRef<string[]>([]);
   const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab]);
+
+  const handleOpenStudio = useCallback((mode: StudioMode, starterPrompt?: string) => {
+    setStudioMode(mode);
+    setStudioStarterPrompt(starterPrompt ?? '');
+    setActiveTab('studio');
+  }, []);
+
+  const handleFinishSetup = useCallback(() => {
+    try {
+      localStorage.setItem('ultron_setup_wizard_done_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+    setShowSetup(false);
+  }, []);
 
   const [settings, setSettings] = useState<UltronSettings>(() => loadSettings());
   const [reminders, setReminders] = useState<Reminder[]>(() => loadReminders());
@@ -324,8 +371,9 @@ export default function App() {
   const [activeTimer, setActiveTimer] = useState<ActiveTimer | null>(null);
   const [voiceChatActive, setVoiceChatActive] = useState(false);
 
-  // 10-state Orb engine timestamps & demo tour
-  const [demoActive, setDemoActive] = useState(() =>
+  // 10-state Orb engine timestamps & interactive Neural Core Lab
+  const [demoActive, setDemoActive] = useState(false);
+  const [orbLabOpen, setOrbLabOpen] = useState(() =>
     typeof window !== 'undefined' ? window.location.search.includes('orbdemo') : false
   );
   const [demoStateLabel, setDemoStateLabel] = useState<OrbState>('idle');
@@ -3090,11 +3138,15 @@ export default function App() {
                     : 'Wake word mode paused'
                 );
               }}
-              onToggleDemo={() => setDemoActive((v) => !v)}
+              onToggleDemo={() => {
+                setDemoActive(false);
+                setOrbLabOpen(true);
+              }}
               onDemoLabel={setDemoStateLabel}
               onToggleTimer={handleToggleTimer}
               onClearTimer={handleClearTimer}
               onNavigate={handleNavigate}
+              onOpenStudio={handleOpenStudio}
             />
           )}
 
@@ -3673,14 +3725,57 @@ export default function App() {
               }}
               onStopVoice={voice.stopSpeaking}
               onToggleDemo={() => {
-                setDemoActive((v) => !v);
-                setActiveTab('ultron');
+                setDemoActive(false);
+                setOrbLabOpen(true);
               }}
               onUpdateSettings={handleUpdateSettings}
               onSaveVoiceId={setVoiceId}
               onClearAllData={handleClearAllData}
             />
           )}
+          {activeTab === 'quickactions' && (
+            <QuickActionsView
+              accentColor={accentColor}
+              onOpenStudio={handleOpenStudio}
+              onStartVoiceChat={() => {
+                setActiveTab('ultron');
+                handleToggleVoiceChat();
+              }}
+              onNavigate={handleNavigate}
+            />
+          )}
+
+          {activeTab === 'studio' && (
+            <StudioView
+              initialMode={studioMode}
+              starterPrompt={studioStarterPrompt}
+              accentColor={accentColor}
+              language={settings.language}
+              onSpeakText={(text) => {
+                voice.unlockAudio();
+                voice.speak(text);
+              }}
+              onSaveDoc={(name, size, text) => {
+                handleAddDoc(name, size, text);
+              }}
+            />
+          )}
+
+          {activeTab === 'account' && (
+            <AccountView
+              accentColor={accentColor}
+              currentUserName={settings.userName}
+              onSyncUserName={(name) => {
+                handleUpdateSettings({ userName: name });
+                showToast(`Welcome, ${name}`);
+              }}
+            />
+          )}
+
+          {activeTab === 'connections' && (
+            <ConnectionsView accentColor={accentColor} />
+          )}
+
           {activeTab === 'more' && (
             <MoreView
               activeTab={activeTab}
@@ -3692,9 +3787,11 @@ export default function App() {
               demoActive={demoActive}
               onNavigate={handleNavigate}
               onOpenTour={() => setTourOpen(true)}
+              onOpenSetup={() => setShowSetup(true)}
+              onOpenPermissionsDialog={() => setShowOpenAppsDialog(true)}
               onToggleDemo={() => {
-                setDemoActive((v) => !v);
-                setActiveTab('ultron');
+                setDemoActive(false);
+                setOrbLabOpen(true);
               }}
             />
           )}
@@ -3758,6 +3855,69 @@ export default function App() {
           </button>
         </nav>
       </div>
+
+      {/* Splash Screen Intro */}
+      {showSplash && (
+        <SplashScreen
+          accentColor={accentColor}
+          onFinish={() => setShowSplash(false)}
+        />
+      )}
+
+      {/* 4-Page First-Open Setup Flow with AI Neural Orb */}
+      {!showSplash && showSetup && (
+        <SetupWizard
+          accentColor={accentColor}
+          language={settings.language}
+          autoSpeak={settings.autoSpeak}
+          isSpeaking={voice.isSpeaking || voice.isSynthLoading}
+          onChangeLanguage={(language) => handleUpdateSettings({ language })}
+          onChangeAutoSpeak={(autoSpeak) => handleUpdateSettings({ autoSpeak })}
+          onPreviewVoice={(text) => {
+            voice.unlockAudio();
+            voice.speak(text);
+          }}
+          onStopVoice={() => voice.stopSpeaking()}
+          onOpenGuide={() => setTourOpen(true)}
+          onComplete={handleFinishSetup}
+        />
+      )}
+
+      {/* Interactive 10-State Neural Core Lab */}
+      {orbLabOpen && (
+        <OrbShowcaseModal
+          accentColor={accentColor}
+          initialLook={settings.look}
+          orbStyle={settings.orbStyle}
+          language={settings.language}
+          onClose={() => setOrbLabOpen(false)}
+          onSpeak={(text) => {
+            voice.unlockAudio();
+            voice.speak(text);
+          }}
+          onStopSpeak={() => voice.stopSpeaking()}
+        />
+      )}
+
+      {/* Quick Actions Permission Dialog */}
+      {showOpenAppsDialog && (
+        <OpenAppsDialog
+          accentColor={accentColor}
+          onLater={() => {
+            setShowOpenAppsDialog(false);
+            showToast('You can enable this anytime in More');
+          }}
+          onAllow={() => {
+            try {
+              localStorage.setItem('ultron_quick_apps_allowed', '1');
+            } catch {
+              // ignore
+            }
+            setShowOpenAppsDialog(false);
+            showToast('Quick actions enabled');
+          }}
+        />
+      )}
 
       {/* Interactive 6-Step OpenUltron Tour Dialog */}
       {tourOpen && (

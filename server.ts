@@ -3961,6 +3961,134 @@ app.post('/api/ultron/synq/run', async (req: Request, res: Response) => {
   }
 });
 
+function extractHtmlDocument(raw: string): string {
+  const cleaned = raw
+    .replace(/^```(?:html)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const docStart = cleaned.search(/<!doctype html|<html/i);
+  const docEnd = cleaned.search(/<\/html>/i);
+  if (docStart >= 0 && docEnd > docStart) {
+    return cleaned.slice(docStart, docEnd + 7).trim();
+  }
+  return cleaned;
+}
+
+app.post('/api/ultron/write', async (req: Request, res: Response) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({
+        error: 'AI service key is not configured yet. Please set GEMINI_API_KEY in Settings > Secrets.',
+        code: 'MISSING_KEY',
+      });
+    }
+    const body = req.body ?? {};
+    const prompt = sanitizeString(body.prompt, 2000);
+    const format = sanitizeString(body.format, 40) || 'Note';
+    const tone = sanitizeString(body.tone, 40) || 'Friendly';
+    const language = ALLOWED_LANGUAGES.has(body.language) ? String(body.language) : 'Hinglish';
+    if (!prompt) {
+      return res.status(400).json({ error: 'Please tell me what to write.' });
+    }
+
+    const langRule =
+      language === 'Hinglish'
+        ? 'Write primarily in natural Hinglish (Roman Hindi + clean English) unless the user asks for pure code.'
+        : language === 'Hindi'
+        ? 'Write in natural Hindi (Devanagari script) unless the user asks for code.'
+        : 'Write in clear, natural English.';
+
+    const startedAt = Date.now();
+    const { interaction, modelUsed } = await runInteractionWithFallback(
+      {
+        input: `Format: ${format}\nTone: ${tone}\nRequest: ${prompt}`,
+        system_instruction: [
+          'You are a versatile writing and coding assistant inside OpenUltron.',
+          'Deliver polished, ready-to-use output directly without unnecessary preamble.',
+          format.toLowerCase() === 'code'
+            ? 'Return clean, well-structured, runnable code with brief comments and minimal explanation.'
+            : 'Match the requested format cleanly (headings, concise paragraphs, or bullets where helpful).',
+          langRule,
+        ].join('\n'),
+        generation_config: { thinking_level: format.toLowerCase() === 'code' ? 'medium' : 'low' },
+        store: false,
+      },
+      '/api/ultron/write'
+    );
+
+    const content = interaction.output_text?.trim() || '';
+    if (!content) {
+      return res.status(502).json({ error: 'No draft returned. Please try again.' });
+    }
+
+    return res.json({
+      content,
+      modelUsed,
+      latencyMs: Date.now() - startedAt,
+    });
+  } catch (err) {
+    logRouteError('/api/ultron/write', err);
+    const mapped = mapGeminiError(err);
+    return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
+  }
+});
+
+app.post('/api/ultron/website', async (req: Request, res: Response) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({
+        error: 'AI service key is not configured yet. Please set GEMINI_API_KEY in Settings > Secrets.',
+        code: 'MISSING_KEY',
+      });
+    }
+    const body = req.body ?? {};
+    const prompt = sanitizeString(body.prompt, 1200);
+    const language = ALLOWED_LANGUAGES.has(body.language) ? String(body.language) : 'English';
+    if (!prompt) {
+      return res.status(400).json({ error: 'Describe the website you want to build.' });
+    }
+
+    const startedAt = Date.now();
+    const systemInstruction = [
+      'You are an award-winning web designer and frontend engineer.',
+      'Build a complete, responsive, single-file HTML5 website with embedded CSS inside <style> and optional lightweight vanilla JS inside <script> (no external build steps, no broken image URLs — use clean CSS gradients, shapes, and inline SVG accents instead).',
+      'Return ONLY the complete <!DOCTYPE html>...</html> document with no markdown fences and no extra commentary.',
+      'Make it look like a real, polished modern website with strong typography, cohesive color palette, hero section, features/menu/showcase grid, testimonials or highlights, CTA, and footer.',
+      'Ensure mobile responsiveness (@media rules or flex/grid layouts) and smooth spacing.',
+      language === 'Hinglish'
+        ? 'Use natural Hinglish or crisp English copy matching the user prompt.'
+        : language === 'Hindi'
+        ? 'Use Hindi (Devanagari) copy where natural matching the prompt.'
+        : 'Use crisp, realistic English copy matching the prompt.',
+    ].join('\n');
+
+    const { interaction, modelUsed } = await runInteractionWithFallback(
+      {
+        input: `Build a complete responsive single-file website for: ${prompt}`,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      },
+      '/api/ultron/website'
+    );
+
+    const html = extractHtmlDocument(interaction.output_text || '');
+    if (!html || !/<html|<!doctype html/i.test(html)) {
+      return res.status(502).json({ error: 'Could not generate website code. Please try again with a short description.' });
+    }
+
+    return res.json({
+      html,
+      modelUsed,
+      latencyMs: Date.now() - startedAt,
+    });
+  } catch (err) {
+    logRouteError('/api/ultron/website', err);
+    const mapped = mapGeminiError(err);
+    return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
+  }
+});
+
 async function startServer() {
   // Ensure unknown /api/* paths always return clean JSON 404 instead of the SPA HTML shell
   app.use('/api', (_req: Request, res: Response) => {

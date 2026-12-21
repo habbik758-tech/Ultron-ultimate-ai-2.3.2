@@ -6,6 +6,8 @@ import {
   Crosshair,
   Database,
   Eye,
+  FileText,
+  MessageSquare,
   Mic,
   MicOff,
   Pause,
@@ -27,6 +29,7 @@ import {
   type PendingAction,
   type Reminder,
   type SourcesSubTab,
+  type StudioMode,
   type TabId,
   type UltronSettings,
 } from '../types';
@@ -69,6 +72,7 @@ interface UltronHudViewProps {
   onToggleTimer: () => void;
   onClearTimer: () => void;
   onNavigate: (tab: TabId, subTab?: SourcesSubTab) => void;
+  onOpenStudio?: (mode: StudioMode, starterPrompt?: string) => void;
 }
 
 const STATE_LABEL: Record<OrbState, string> = {
@@ -117,6 +121,7 @@ export function UltronHudView({
   onToggleTimer,
   onClearTimer,
   onNavigate,
+  onOpenStudio,
 }: UltronHudViewProps) {
   const [draft, setDraft] = useState('');
   const accentColor = ACCENTS[settings.accent]?.c ?? '#FFB938';
@@ -382,6 +387,37 @@ export function UltronHudView({
             </div>
           </div>
 
+          {/* 2-Tile Shortcut Strip (Chat · Draft & Code) */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('chat')}
+              className="ou-rise flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#111116] px-2 py-3.5 text-center transition-all hover:border-sky-400/40 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              style={{ animationDelay: '60ms' }}
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300">
+                <MessageSquare className="h-4 w-4" />
+              </span>
+              <span className="mt-2 text-xs font-semibold text-white">Chat</span>
+              <span className="mt-0.5 text-[10px] leading-tight text-[#A1A1AA]">Instant answers</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onOpenStudio ? onOpenStudio('write') : onNavigate('studio')
+              }
+              className="ou-rise flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#111116] px-2 py-3.5 text-center transition-all hover:border-emerald-400/40 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              style={{ animationDelay: '180ms' }}
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
+                <FileText className="h-4 w-4" />
+              </span>
+              <span className="mt-2 text-xs font-semibold text-white">Draft &amp; Code</span>
+              <span className="mt-0.5 text-[10px] leading-tight text-[#A1A1AA]">Notes &amp; scripts</span>
+            </button>
+          </div>
+
           {/* Pending Action Approval Cards */}
           {pendingActions.length > 0 && (
             <div className="space-y-3">
@@ -444,7 +480,18 @@ export function UltronHudView({
 
           {/* Quick Actions 2x2 Grid */}
           <div className="space-y-2">
-            <M3SectionLabel>Quick actions</M3SectionLabel>
+            <div className="flex items-center justify-between gap-2">
+              <M3SectionLabel>Quick actions</M3SectionLabel>
+              <button
+                type="button"
+                onClick={() => onNavigate('quickactions')}
+                className="inline-flex items-center gap-1 text-xs font-semibold hover:opacity-80 cursor-pointer"
+                style={{ color: accentColor }}
+              >
+                <span>See all</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
